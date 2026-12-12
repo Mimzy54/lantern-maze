@@ -2,10 +2,16 @@
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. Lantern Maze: a procedurally generated maze game with a lantern light radius,
-// firefly pickups that unlock the gate, five tuned levels then endless deeper mazes,
-// timer, move counter, star scoring, pause/restart and keyboard, touch and swipe controls.
-// Screenshots in screenshots/ (the first by name is the cover) show start, play and win.
+// judge reads, with the vendored make.fun library.
+//
+// The game handed in here is Lantern Maze. A bearer crosses a freshly grown
+// maze by lantern light, gathering three fireflies to unlock the exit gate.
+// Explored ground stays remembered on the board and on a corner map that
+// fills as the player walks; a peek lights the whole maze at a time cost.
+// Runs are timed and move-counted, scored with stars against a par route,
+// and deepen from five tuned levels into endless larger mazes. Keyboard,
+// swipe and an on-screen pad all drive the same step function, and every
+// sound is synthesized in the browser, so game/ needs no asset files.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

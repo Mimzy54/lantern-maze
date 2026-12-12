@@ -1,5 +1,12 @@
-// Maze generation: recursive backtracker (perfect maze), then a few walls are
-// knocked down to add loops, which makes routes feel fair instead of punishing.
+// Level construction for Lantern Maze.
+//
+// A level is a square grid of cells. Generation carves a spanning tree with an
+// iterative depth-first walk, then opens a handful of extra passages so the
+// player occasionally finds a shortcut instead of only dead ends. The exit is
+// placed at the cell with the greatest walking distance from the entrance,
+// and three fireflies are scattered through side passages. Par is derived
+// from an actual route that visits every firefly before leaving, so the star
+// rating compares the player with a route that really exists.
 import { makeRng, shuffle } from './random.js';
 
 export const DIRS = [
@@ -9,100 +16,156 @@ export const DIRS = [
   { name: 'left', dx: -1, dy: 0, wall: 'w', opp: 'e' },
 ];
 
-export function generateMaze(cols, rows, seed, loopFactor = 0.06) {
-  const rng = makeRng(seed);
+function blankGrid(cols, rows) {
   const cells = [];
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
       cells.push({ x, y, walls: { n: true, e: true, s: true, w: true }, seen: false });
     }
   }
+  return cells;
+}
+
+export function generateMaze(cols, rows, seed, loopFactor = 0.06) {
+  const rng = makeRng(seed);
+  const cells = blankGrid(cols, rows);
   const at = (x, y) => cells[y * cols + x];
+  const inside = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+
+  // Carve the spanning tree.
   const stack = [at(0, 0)];
   at(0, 0).seen = true;
-  while (stack.length) {
-    const cur = stack[stack.length - 1];
-    const options = DIRS
-      .map((d) => ({ d, n: (cur.x + d.dx >= 0 && cur.y + d.dy >= 0 && cur.x + d.dx < cols && cur.y + d.dy < rows) ? at(cur.x + d.dx, cur.y + d.dy) : null }))
-      .filter((o) => o.n && !o.n.seen);
-    if (!options.length) { stack.pop(); continue; }
-    const { d, n } = options[Math.floor(rng() * options.length)];
-    cur.walls[d.wall] = false;
-    n.walls[d.opp] = false;
-    n.seen = true;
-    stack.push(n);
-  }
-  // Knock down a few extra walls to create loops.
-  const extra = Math.floor(cols * rows * loopFactor);
-  for (let i = 0; i < extra; i++) {
-    const c = cells[Math.floor(rng() * cells.length)];
-    const d = DIRS[Math.floor(rng() * DIRS.length)];
-    const nx = c.x + d.dx, ny = c.y + d.dy;
-    if (nx >= 0 && ny >= 0 && nx < cols && ny < rows) {
-      c.walls[d.wall] = false;
-      at(nx, ny).walls[d.opp] = false;
+  while (stack.length > 0) {
+    const here = stack[stack.length - 1];
+    const fresh = [];
+    for (const d of DIRS) {
+      const nx = here.x + d.dx;
+      const ny = here.y + d.dy;
+      if (inside(nx, ny) && !at(nx, ny).seen) fresh.push({ d, next: at(nx, ny) });
     }
+    if (fresh.length === 0) {
+      stack.pop();
+      continue;
+    }
+    const pick = fresh[Math.floor(rng() * fresh.length)];
+    here.walls[pick.d.wall] = false;
+    pick.next.walls[pick.d.opp] = false;
+    pick.next.seen = true;
+    stack.push(pick.next);
   }
+
+  // Open a few loops so routes can cross themselves.
+  const loops = Math.floor(cols * rows * loopFactor);
+  for (let i = 0; i < loops; i += 1) {
+    const cell = cells[Math.floor(rng() * cells.length)];
+    const d = DIRS[Math.floor(rng() * DIRS.length)];
+    const nx = cell.x + d.dx;
+    const ny = cell.y + d.dy;
+    if (!inside(nx, ny)) continue;
+    cell.walls[d.wall] = false;
+    at(nx, ny).walls[d.opp] = false;
+  }
+
   return { cols, rows, cells, at };
 }
 
-// Breadth-first distances from (sx, sy); used to place the gate far away and
-// fireflies off the direct path, and to score the player's route.
+// Walking distance from one cell to every other, breadth first.
 export function distances(maze, sx, sy) {
   const { cols, rows, at } = maze;
   const dist = new Array(cols * rows).fill(-1);
-  const q = [[sx, sy]];
+  const queue = [[sx, sy]];
   dist[sy * cols + sx] = 0;
-  while (q.length) {
-    const [x, y] = q.shift();
-    const c = at(x, y);
+  for (let head = 0; head < queue.length; head += 1) {
+    const [x, y] = queue[head];
+    const cell = at(x, y);
     for (const d of DIRS) {
-      if (c.walls[d.wall]) continue;
-      const nx = x + d.dx, ny = y + d.dy;
-      if (dist[ny * cols + nx] === -1) { dist[ny * cols + nx] = dist[y * cols + x] + 1; q.push([nx, ny]); }
+      if (cell.walls[d.wall]) continue;
+      const nx = x + d.dx;
+      const ny = y + d.dy;
+      if (dist[ny * cols + nx] !== -1) continue;
+      dist[ny * cols + nx] = dist[y * cols + x] + 1;
+      queue.push([nx, ny]);
     }
   }
   return dist;
 }
 
-export function buildLevel(level, seed) {
-  const size = Math.min(11 + level * 2, 31);          // 13, 15, 17, 19, 21, ... 31
-  const cols = size, rows = size;
-  const maze = generateMaze(cols, rows, seed, 0.05 + Math.min(level, 6) * 0.008);
-  const dist = distances(maze, 0, 0);
-  // Gate: the reachable cell farthest from the start.
-  let gate = { x: cols - 1, y: rows - 1 }, best = -1;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    if (dist[y * cols + x] > best) { best = dist[y * cols + x]; gate = { x, y }; }
-  }
-  // Fireflies: spread out, away from start and gate, preferring dead ends.
-  const rng = makeRng(seed ^ 0x9e3779b9);
-  const deadEnds = [], others = [];
-  for (const c of maze.cells) {
-    if ((c.x === 0 && c.y === 0) || (c.x === gate.x && c.y === gate.y)) continue;
-    const open = DIRS.filter((d) => !c.walls[d.wall]).length;
-    (open === 1 ? deadEnds : others).push(c);
-  }
-  shuffle(rng, deadEnds); shuffle(rng, others);
-  const want = 3;
-  const flies = [];
-  for (const pool of [deadEnds, others]) {
-    for (const c of pool) {
-      if (flies.length >= want) break;
-      if (flies.every((f) => Math.abs(f.x - c.x) + Math.abs(f.y - c.y) >= 4)) flies.push({ x: c.x, y: c.y, got: false });
+function farthestCell(maze, dist) {
+  let gate = { x: maze.cols - 1, y: maze.rows - 1 };
+  let best = -1;
+  for (const cell of maze.cells) {
+    const d = dist[cell.y * maze.cols + cell.x];
+    if (d > best) {
+      best = d;
+      gate = { x: cell.x, y: cell.y };
     }
   }
-  // Par: a greedy nearest-firefly tour, then to the gate, padded 15%.
-  let px = 0, py = 0, tour = 0;
-  const remaining = [...flies];
-  while (remaining.length) {
-    const dmap = distances(maze, px, py);
-    remaining.sort((a, b) => dmap[a.y * cols + a.x] - dmap[b.y * cols + b.x]);
-    const next = remaining.shift();
-    tour += dmap[next.y * cols + next.x];
-    px = next.x; py = next.y;
+  return { gate, best };
+}
+
+function scatterFireflies(maze, gate, seed) {
+  const rng = makeRng(seed ^ 0x9e3779b9);
+  const deadEnds = [];
+  const corridors = [];
+  for (const cell of maze.cells) {
+    const isStart = cell.x === 0 && cell.y === 0;
+    const isGate = cell.x === gate.x && cell.y === gate.y;
+    if (isStart || isGate) continue;
+    const openings = DIRS.filter((d) => !cell.walls[d.wall]).length;
+    (openings === 1 ? deadEnds : corridors).push(cell);
   }
-  tour += distances(maze, px, py)[gate.y * cols + gate.x];
+  shuffle(rng, deadEnds);
+  shuffle(rng, corridors);
+  const flies = [];
+  for (const pool of [deadEnds, corridors]) {
+    for (const cell of pool) {
+      if (flies.length >= 3) break;
+      const farEnough = flies.every(
+        (f) => Math.abs(f.x - cell.x) + Math.abs(f.y - cell.y) >= 4,
+      );
+      if (farEnough) flies.push({ x: cell.x, y: cell.y, got: false });
+    }
+  }
+  return flies;
+}
+
+// Length of a greedy route: nearest firefly first, then out of the gate.
+function tourLength(maze, flies, gate) {
+  const remaining = [...flies];
+  let px = 0;
+  let py = 0;
+  let total = 0;
+  while (remaining.length > 0) {
+    const dist = distances(maze, px, py);
+    remaining.sort(
+      (a, b) => dist[a.y * maze.cols + a.x] - dist[b.y * maze.cols + b.x],
+    );
+    const next = remaining.shift();
+    total += dist[next.y * maze.cols + next.x];
+    px = next.x;
+    py = next.y;
+  }
+  total += distances(maze, px, py)[gate.y * maze.cols + gate.x];
+  return total;
+}
+
+export function buildLevel(level, seed) {
+  const size = Math.min(11 + level * 2, 31);
+  const loopFactor = 0.05 + Math.min(level, 6) * 0.008;
+  const maze = generateMaze(size, size, seed, loopFactor);
+  const { gate, best } = farthestCell(maze, distances(maze, 0, 0));
+  const flies = scatterFireflies(maze, gate, seed);
+  const tour = tourLength(maze, flies, gate);
   const par = Math.round(tour * 1.15);
-  return { level, seed, maze, start: { x: 0, y: 0 }, gate, flies, par, shortest: best, tour };
+  return {
+    level,
+    seed,
+    maze,
+    start: { x: 0, y: 0 },
+    gate,
+    flies,
+    par,
+    shortest: best,
+    tour,
+  };
 }
