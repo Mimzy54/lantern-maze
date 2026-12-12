@@ -3,50 +3,142 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Lantern Maze — find the way out</title>
+<title>Lantern Maze — gather the fireflies, find the gate</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    background: radial-gradient(1200px 800px at 50% -10%, #2a3358 0%, #141a30 55%, #0b0f1e 100%);
-    color: #eef1ff; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-    padding: 14px 10px 22px; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    background: radial-gradient(1100px 760px at 50% -12%, #2b3460 0%, #151b34 55%, #0a0e1d 100%);
+    color: #eef1ff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 10px 22px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
   }
-  h1 { font-size: clamp(26px, 5vw, 40px); letter-spacing: .04em; text-shadow: 0 0 24px rgba(255,196,64,.35); }
+  h1 {
+    font-size: clamp(26px, 5vw, 40px);
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 26px rgba(255, 196, 64, 0.4);
+  }
   h1 .lamp { color: #ffc440; }
-  .sub { color: #aab4dd; margin: 4px 0 12px; font-size: 14px; text-align: center; }
-  #hud { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; }
-  .chip { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
-          padding: 6px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tagline {
+    color: #aab4dd;
+    margin: 4px 0 12px;
+    font-size: 14px;
+    text-align: center;
+  }
+  #hud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .chip {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
   .chip b { color: #ffc440; }
   #stage { position: relative; width: min(92vw, 620px); }
-  canvas { width: 100%; height: auto; display: block; border-radius: 14px;
-           box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); background: #0d1226; }
-  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-             gap: 12px; background: rgba(8,11,24,.82); border-radius: 14px; text-align: center; padding: 20px; }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 14px;
+    background: #0d1226;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.09);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(8, 11, 24, 0.84);
+    border-radius: 14px;
+    text-align: center;
+    padding: 20px;
+  }
   .overlay[hidden] { display: none; }
   .overlay h2 { font-size: clamp(24px, 5vw, 34px); }
-  .overlay p { color: #c3cbf2; max-width: 420px; line-height: 1.5; font-size: 15px; }
-  .stars { font-size: 34px; letter-spacing: .2em; color: #ffc440; text-shadow: 0 0 18px rgba(255,196,64,.5); }
-  button { font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 11px 26px;
-           background: linear-gradient(180deg, #ffd25e, #f5a623); color: #231600; font-weight: 700; font-size: 16px;
-           box-shadow: 0 6px 18px rgba(245,166,35,.35); }
+  .overlay p {
+    color: #c3cbf2;
+    max-width: 430px;
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  .stars {
+    font-size: 34px;
+    letter-spacing: 0.2em;
+    color: #ffc440;
+    text-shadow: 0 0 18px rgba(255, 196, 64, 0.55);
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 999px;
+    padding: 11px 26px;
+    background: linear-gradient(180deg, #ffd25e, #f5a623);
+    color: #231600;
+    font-weight: 700;
+    font-size: 16px;
+    box-shadow: 0 6px 18px rgba(245, 166, 35, 0.35);
+  }
   button:hover { filter: brightness(1.07); }
-  button.ghost { background: rgba(255,255,255,.1); color: #eef1ff; box-shadow: none; border: 1px solid rgba(255,255,255,.25); }
-  #controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
-  #pad { display: none; margin-top: 14px; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 6px; }
+  button.ghost {
+    background: rgba(255, 255, 255, 0.1);
+    color: #eef1ff;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+  }
+  #controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #pad {
+    display: none;
+    margin-top: 14px;
+    grid-template-columns: repeat(3, 62px);
+    grid-template-rows: repeat(3, 62px);
+    gap: 6px;
+  }
   #pad button { padding: 0; font-size: 24px; border-radius: 16px; }
   @media (pointer: coarse) { #pad { display: grid; } }
-  .keys { color: #8f99c4; font-size: 13px; margin-top: 12px; text-align: center; line-height: 1.6; }
-  kbd { background: rgba(255,255,255,.12); border-radius: 5px; padding: 1px 6px; font-family: inherit; }
+  .keys {
+    color: #8f99c4;
+    font-size: 13px;
+    margin-top: 12px;
+    text-align: center;
+    line-height: 1.65;
+  }
+  kbd {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-family: inherit;
+  }
 </style>
 </head>
 <body>
   <h1><span class="lamp">✦</span> Lantern Maze</h1>
-  <p class="sub">Your lantern lights only a few steps. Gather the fireflies, then find the gate.</p>
+  <p class="tagline">Your lantern lights only a few steps. Gather the fireflies, then find the gate.</p>
 
-  <div id="hud">
+  <div id="hud" aria-label="Run status">
     <span class="chip">Level <b id="hud-level">1</b></span>
     <span class="chip">Fireflies <b id="hud-flies">0/3</b></span>
     <span class="chip">Time <b id="hud-time">0:00</b></span>
@@ -55,30 +147,31 @@
   </div>
 
   <div id="stage">
-    <canvas id="game" width="620" height="620" aria-label="Lantern Maze game board"></canvas>
+    <canvas id="game" width="620" height="620" aria-label="Lantern Maze board with corner map"></canvas>
 
-    <div class="overlay" id="screen-start">
+    <section class="overlay" id="screen-start">
       <h2>Light the way out</h2>
-      <p>Every maze is freshly grown. Collect all the fireflies to unlock the gate,
-         then escape before your lantern dims. Five hand-tuned levels, then endless deeper mazes.</p>
+      <p>Every maze is freshly grown and mostly dark. Collect all three
+         fireflies to unlock the gate, watch the corner map fill as you
+         explore, then escape. Five tuned levels, then endless deeper mazes.</p>
       <button id="btn-start">Start Level 1</button>
       <p style="font-size:13px">Move with arrow keys, WASD, swipe, or the on-screen pad.</p>
-    </div>
+    </section>
 
-    <div class="overlay" id="screen-win" hidden>
+    <section class="overlay" id="screen-win" hidden>
       <h2 id="win-title">You escaped!</h2>
       <div class="stars" id="win-stars">★★★</div>
       <p id="win-stats"></p>
       <button id="btn-next">Next level</button>
       <button class="ghost" id="btn-replay">Replay this maze</button>
-    </div>
+    </section>
 
-    <div class="overlay" id="screen-pause" hidden>
+    <section class="overlay" id="screen-pause" hidden>
       <h2>Paused</h2>
       <p>Your lantern waits. The maze is not going anywhere.</p>
       <button id="btn-resume">Resume</button>
       <button class="ghost" id="btn-restart2">Restart level</button>
-    </div>
+    </section>
   </div>
 
   <div id="controls">
@@ -93,7 +186,7 @@
     <button data-dir="left" aria-label="Left">◀</button><button data-dir="down" aria-label="Down">▼</button><button data-dir="right" aria-label="Right">▶</button>
   </div>
 
-  <p class="keys"><kbd>←↑↓→</kbd> or <kbd>WASD</kbd> move · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> peek at the map (costs 3 seconds)</p>
+  <p class="keys"><kbd>←↑↓→</kbd> or <kbd>WASD</kbd> move · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> peek at the whole map (costs 3 seconds)</p>
 
   <script type="module" src="./src/main.js"></script>
 </body>
